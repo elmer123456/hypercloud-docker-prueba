@@ -1,0 +1,2 @@
+ALTER TABLE "User" ADD COLUMN "accountLimit" INTEGER;
+ALTER TABLE "User" ALTER COLUMN "accountLimit" SET DEFAULT 5;

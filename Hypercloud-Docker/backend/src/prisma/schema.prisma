@@ -1,0 +1,352 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FileType {
+  IMAGE
+  VIDEO
+  AUDIO
+  DOCUMENT
+  OTHER
+}
+enum NotificationType {
+  SPACE_WARNING
+  ACCOUNT_BLOCKED
+  SYNC_ERROR
+  KEEPALIVE
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique
+  passwordHash String
+  authVersion Int @default(0)
+  pinHash String?
+  pinVersion Int @default(0)
+  pinFailedAttempts Int @default(0)
+  pinLockedUntil DateTime?
+  pinRecoverySecret String? @db.Text
+  pinRecoveryPendingSecret String? @db.Text
+  pinRecoveryPendingUntil DateTime?
+  pinRecoveryEnabledAt DateTime?
+  pinRecoveryLastStep BigInt?
+  uploadThreshold Int @default(95)
+  uploadStrategy String @default("fill")
+  notifySpace Boolean @default(true)
+  notifyKeepalive Boolean @default(true)
+  activatedAt DateTime? @default(now())
+  accountLimit Int? @default(5)
+  isSuspended Boolean @default(false)
+  loginMfaMode String @default("none") @db.VarChar(10)
+  loginMfaFrequency String @default("every_login") @db.VarChar(20)
+  loginTotpSecretEncrypted String? @db.Text
+  loginTotpPendingSecret String? @db.Text
+  loginTotpPendingUntil DateTime?
+  loginTotpLastStep BigInt?
+  createdAt DateTime @default(now())
+  accounts DrimeAccount[]
+  vaultSettings VaultSettings?
+  vaultEntries VaultEntry[]
+  projects Project[]
+  vibexSessions VibeXSession[]
+  authenticatorTokens AuthenticatorToken[]
+  activationRedemption ActivationCodeRedemption?
+  trustedLoginDevices TrustedLoginDevice[]
+  loginMfaChallenges LoginMfaChallenge[]
+}
+model DrimeAccount {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  name String
+  provider String @default("DRIME")
+  allowUploads Boolean @default(true)
+  keepaliveEnabled Boolean @default(true)
+  apiToken String
+  email String
+  totalSpace BigInt @default(0)
+  usedSpace BigInt @default(0)
+  availableSpace BigInt @default(0)
+  isActive Boolean @default(true)
+  isBlocked Boolean @default(false)
+  lastSyncedAt DateTime?
+  drimePassword String?
+  lastActivityAt DateTime?
+  lastLoginAt DateTime?
+  keepaliveEntryId String?
+  keepaliveError String?
+  lastKeepaliveAttemptAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  files File[]
+  stats UsageStat[]
+  notifications Notification[]
+  @@index([userId, isActive, isBlocked])
+}
+
+model AdminUser {
+  id String @id @default(uuid()) @db.Uuid
+  username String @unique @db.VarChar(80)
+  email String @unique
+  passwordHash String
+  totpSecretEncrypted String @db.Text
+  totpLastStep BigInt?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  lastLoginAt DateTime?
+  challenges AdminLoginChallenge[]
+}
+
+model AdminSetupChallenge {
+  id String @id @default(uuid()) @db.Uuid
+  email String
+  codeHash String
+  expiresAt DateTime
+  attempts Int @default(0)
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([email, expiresAt])
+}
+
+model AdminLoginChallenge {
+  id String @id @default(uuid()) @db.Uuid
+  adminUserId String @db.Uuid
+  codeHash String
+  totpStep BigInt
+  expiresAt DateTime
+  attempts Int @default(0)
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  admin AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  @@index([adminUserId, expiresAt])
+}
+
+model ActivationCode {
+  id String @id @default(uuid()) @db.Uuid
+  codeHash String @unique
+  codeLabel String @db.VarChar(24)
+  maxUses Int @default(1)
+  useCount Int @default(0)
+  expiresAt DateTime?
+  revokedAt DateTime?
+  note String? @db.VarChar(300)
+  createdAt DateTime @default(now())
+  redemptions ActivationCodeRedemption[]
+  @@index([revokedAt, expiresAt])
+}
+
+model ActivationCodeRedemption {
+  id String @id @default(uuid()) @db.Uuid
+  codeId String @db.Uuid
+  userId String @unique @db.Uuid
+  redeemedAt DateTime @default(now())
+  code ActivationCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([codeId, redeemedAt])
+}
+
+model TrustedLoginDevice {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  deviceHash String
+  trustedUntil DateTime
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, deviceHash])
+  @@index([userId, trustedUntil])
+}
+
+model LoginMfaChallenge {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  deviceHash String
+  codeHash String?
+  expiresAt DateTime
+  attempts Int @default(0)
+  usedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}
+model File {
+  id String @id @default(uuid()) @db.Uuid
+  accountId String @db.Uuid
+  drimeFileId String
+  fileName String
+  extension String?
+  mimeType String?
+  fileType FileType @default(OTHER)
+  size BigInt
+  folderPath String @default("/")
+  thumbnailUrl String?
+  downloadUrl String?
+  uploadedAt DateTime
+  searchVector Unsupported("tsvector")?
+  account DrimeAccount @relation(fields:[accountId], references:[id], onDelete:Cascade)
+  tags FileTag[]
+  sharedLinks SharedLink[]
+  @@unique([accountId, drimeFileId])
+  @@index([accountId, uploadedAt])
+}
+model Tag {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  name String
+  color String @default("#39FF14")
+  files FileTag[]
+  @@unique([userId, name])
+}
+model FileTag {
+  fileId String @db.Uuid
+  tagId String @db.Uuid
+  file File @relation(fields:[fileId], references:[id], onDelete:Cascade)
+  tag Tag @relation(fields:[tagId], references:[id], onDelete:Cascade)
+  @@id([fileId, tagId])
+}
+model SharedLink {
+  id String @id @default(uuid()) @db.Uuid
+  fileId String @db.Uuid
+  token String @unique @default(uuid()) @db.Uuid
+  expiresAt DateTime?
+  passwordHash String?
+  maxDownloads Int?
+  currentDownloads Int @default(0)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  file File @relation(fields:[fileId], references:[id], onDelete:Cascade)
+}
+model UsageStat {
+  id String @id @default(uuid()) @db.Uuid
+  accountId String @db.Uuid
+  date DateTime @db.Date
+  filesAdded Int @default(0)
+  bytesUploaded BigInt @default(0)
+  account DrimeAccount @relation(fields:[accountId], references:[id], onDelete:Cascade)
+  @@unique([accountId, date])
+}
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  accountId String @db.Uuid
+  type NotificationType
+  title String
+  message String
+  isRead Boolean @default(false)
+  metadata Json?
+  createdAt DateTime @default(now())
+  account DrimeAccount @relation(fields:[accountId], references:[id], onDelete:Cascade)
+  @@index([accountId, isRead, createdAt])
+}
+
+
+enum ProjectStatus {
+  IDEA
+  ACTIVE
+  PAUSED
+  LIVE
+  ARCHIVED
+}
+
+enum ProjectUpdateType {
+  IDEA
+  IMPROVEMENT
+  BUG
+  DEPLOYMENT
+  NOTE
+}
+
+model VaultSettings {
+  userId String @id @db.Uuid
+  salt String? @db.Text
+  checkCiphertext String? @db.Text
+  wrappedKey String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VaultEntry {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  serviceName String @db.VarChar(100)
+  purpose String @db.VarChar(300)
+  loginUrl String? @db.VarChar(500)
+  category String @default("other") @db.VarChar(30)
+  projectId String? @db.Uuid
+  encryptedPayload String @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  @@index([userId, updatedAt])
+  @@index([userId, category])
+  @@index([projectId])
+}
+
+model Project {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  name String @db.VarChar(120)
+  summary String @default("")
+  status ProjectStatus @default(IDEA)
+  repositoryUrl String? @db.VarChar(500)
+  deployUrl String? @db.VarChar(500)
+  currentFocus String @default("")
+  nextAction String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updates ProjectUpdate[]
+  vaultEntries VaultEntry[]
+  vibexSessions VibeXSession[]
+  @@index([userId, status, updatedAt])
+}
+
+model ProjectUpdate {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @db.Uuid
+  type ProjectUpdateType @default(NOTE)
+  title String @db.VarChar(160)
+  body String @default("")
+  createdAt DateTime @default(now())
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@index([projectId, createdAt])
+}
+
+
+enum VibeXProvider {
+  NOTION
+  GITHUB
+}
+
+model VibeXSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  provider VibeXProvider
+  slot Int
+  label String @db.VarChar(100)
+  targetUrl String @db.VarChar(500)
+  projectId String? @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  @@unique([userId, provider, slot])
+  @@index([userId, provider])
+}
+
+model AuthenticatorToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  serviceName String @db.VarChar(100)
+  accountLabel String @db.VarChar(150)
+  encryptedPayload String @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, updatedAt])
+}

@@ -1,0 +1,10 @@
+ALTER TABLE "User"
+  ADD COLUMN "pinHash" TEXT,
+  ADD COLUMN "pinVersion" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "pinFailedAttempts" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "pinLockedUntil" TIMESTAMP(3);
+
+ALTER TABLE "VaultSettings"
+  ALTER COLUMN "salt" DROP NOT NULL,
+  ALTER COLUMN "checkCiphertext" DROP NOT NULL,
+  ADD COLUMN "wrappedKey" TEXT;

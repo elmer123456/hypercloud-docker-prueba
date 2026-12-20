@@ -1,0 +1,1 @@
+import {notificationQueue,statsQueue} from '../lib.js';await notificationQueue.add('scan',{}, {jobId:`notification-${Date.now()}`});await statsQueue.add('daily',{}, {jobId:`stats-${new Date().toISOString().slice(0,10)}`});console.log('Scheduled');process.exit(0);

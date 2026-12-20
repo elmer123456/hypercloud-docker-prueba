@@ -1,0 +1,5 @@
+ALTER TABLE "Project"
+  ALTER COLUMN "summary" TYPE TEXT;
+
+ALTER TABLE "ProjectUpdate"
+  ALTER COLUMN "body" TYPE TEXT;

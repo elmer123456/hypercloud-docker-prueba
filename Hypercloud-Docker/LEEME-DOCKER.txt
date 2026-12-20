@@ -1,0 +1,42 @@
+HYPERCLOUD: DOCKER LOCAL (PRUEBA)
+=================================
+
+Esta configuracion es nueva y no se pudo probar con Docker en el entorno donde
+se preparo. El ZIP original se identificaba como version local de prueba y NO
+debe publicarse en Internet sin revision y cambios de seguridad.
+
+1. Descomprime todo el ZIP en una carpeta permanente de Windows 10.
+2. Instala y abre Docker Desktop; espera a que termine de iniciar.
+3. Haz doble clic en INICIAR-DOCKER.bat. La primera vez se descargan imagenes
+   y dependencias, y se construye el proyecto; puede tardar varios minutos.
+4. Abre http://localhost:8080 en ese mismo equipo. Crea una cuenta local
+   independiente; la copia local permite registrarse sin codigo de activacion.
+
+El enlace localhost solo funciona en tu propio equipo. No es un enlace para
+una persona en otra casa. El contenedor web escucha solo en 127.0.0.1 y
+PostgreSQL y Redis no publican puertos en el equipo. No cambies esas opciones
+para exponer la aplicacion en Internet. Algunas funciones del navegador usan
+Web Crypto y requieren localhost o HTTPS, por lo que una IP LAN con HTTP no
+es un sustituto fiable.
+
+Para parar: abre PowerShell en esta carpeta y ejecuta docker compose down
+Para volver a abrir: INICIAR-DOCKER.bat
+Para diagnosticar: docker compose ps
+                    docker compose logs --tail=100
+No ejecutes docker compose down -v: borra los volumenes y la base de datos.
+Guarda una copia segura de .env y respalda la base de datos. No compartas .env.
+Las claves deben conservarse: regenerarlas puede impedir recuperar datos cifrados.
+Los volumenes de este montaje son nuevos; no importan datos anteriores. No son
+los datos de tu web existente. Las nubes externas requieren Internet y algunas
+necesitan credenciales OAuth y URLs de retorno configuradas por separado.
+No conectes cuentas ni datos sensibles hasta validar el funcionamiento.
+
+NUBE Y ENLACE PARA UN AMIGO
+==========================
+Esta copia es solo local y habilita el registro sin activacion. No esta
+revisada ni preparada para Internet: no hagas port forwarding ni abras los
+puertos para generar un enlace publico. Una puesta en nube necesita escoger
+un proveedor, revisar la seguridad de la aplicacion, restringir registros,
+configurar HTTPS, secretos y respaldos, y adaptar FRONTEND_URL, API_PUBLIC_URL
+y los callbacks OAuth al dominio definitivo. El enlace real solo existe tras
+desplegarla. Tener este ZIP no despliega ni crea un enlace.

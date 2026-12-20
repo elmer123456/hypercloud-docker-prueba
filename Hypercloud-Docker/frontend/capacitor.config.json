@@ -1,0 +1,5 @@
+{
+"appId": "com.hypercloud.app",
+"appName": "Hypercloud",
+"webDir": "dist"
+}

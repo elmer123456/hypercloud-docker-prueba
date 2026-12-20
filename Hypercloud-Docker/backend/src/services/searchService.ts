@@ -1,0 +1,2 @@
+import {prisma} from '../lib.js';
+export async function searchFiles(userId:string,term:string,limit=50){return prisma.$queryRawUnsafe(`SELECT f.* FROM "File" f JOIN "DrimeAccount" a ON a.id=f."accountId" WHERE a."userId"=$1::uuid AND (f."searchVector" @@ plainto_tsquery('spanish',$2) OR similarity(f."fileName",$2)>0.2) ORDER BY ts_rank(f."searchVector",plainto_tsquery('spanish',$2)) DESC LIMIT $3`,userId,term,limit);}

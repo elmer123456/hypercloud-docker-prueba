@@ -1,0 +1,80 @@
+name: hypercloud-local
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: hypercloud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecuta INICIAR-DOCKER.bat primero}
+      POSTGRES_DB: hypercloud
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hypercloud -d hypercloud"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    build:
+      context: .
+      target: backend
+    environment: &backend_env
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: postgresql://hypercloud:${POSTGRES_PASSWORD}@postgres:5432/hypercloud
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?Ejecuta INICIAR-DOCKER.bat primero}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:?Ejecuta INICIAR-DOCKER.bat primero}
+      DRIME_API_BASE_URL: https://app.drime.cloud/api/v1
+      FRONTEND_URL: https://cuddly-adventure-965v9rj49v4qcxx99-8080.app.github.dev
+      API_PUBLIC_URL: https://cuddly-adventure-965v9rj49v4qcxx99-8080.app.github.dev
+    command: ["npm", "run", "prisma:deploy", "-w", "backend"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+  api:
+    build:
+      context: .
+      target: backend
+    environment: *backend_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  worker:
+    build:
+      context: .
+      target: backend
+    environment: *backend_env
+    command: ["npm", "run", "worker:start", "-w", "backend"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      target: frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  redis_data:

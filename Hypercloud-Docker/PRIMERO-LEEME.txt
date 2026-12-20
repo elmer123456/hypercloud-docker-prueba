@@ -1,0 +1,4 @@
+HYPERCLOUD DOCKER
+
+Lee LEEME-DOCKER.txt para instalar y ejecutar esta version.
+Esta copia es solo para pruebas locales y no debe exponerse a Internet.
